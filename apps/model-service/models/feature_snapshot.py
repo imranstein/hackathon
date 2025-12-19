@@ -26,6 +26,14 @@ class FeatureSnapshot(BaseModel):
     employment_tenure_months: Optional[int] = Field(None, ge=0, description="Months at current employment")
     income_sources_count: Optional[int] = Field(None, ge=0, le=20, description="Number of distinct income sources")
     region_code: Optional[str] = Field(None, max_length=10, description="Regional code (optional context)")
+
+    # Optional banking signals (used for policy, not model features)
+    bank_account_age_days: Optional[int] = Field(None, ge=0, description="Days since primary bank account opened")
+    avg_monthly_savings: Optional[float] = Field(None, ge=0, description="Average monthly savings balance")
+    overdraft_events_90d: Optional[int] = Field(None, ge=0, description="Overdraft events in last 90 days")
+    cash_withdrawal_ratio: Optional[float] = Field(None, ge=0, le=1, description="Share of withdrawals in cash")
+    salary_inflow_ratio: Optional[float] = Field(None, ge=0, le=1, description="Share of inflows from salary")
+    mobile_money_active_days_90d: Optional[int] = Field(None, ge=0, le=90, description="Active mobile money days in 90d")
     
     @field_validator("*", mode="before")
     @classmethod

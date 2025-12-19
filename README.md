@@ -1,6 +1,6 @@
 # Credit Tier AI Platform
 
-**AI-Powered Credit Decisioning for Financial Inclusion**
+**Explainable, policy-driven credit decisioning for financial inclusion**
 
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2-brightgreen)](https://spring.io/projects/spring-boot)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.109.0-009688)](https://fastapi.tiangolo.com/)
@@ -11,7 +11,7 @@
 
 ## 🎯 Overview
 
-Credit Tier AI is an intelligent credit decisioning platform that uses alternative data and AI to make fair, explainable credit decisions in seconds. Built for financial inclusion, it enables banks and fintech companies to serve the unbanked and underbanked populations.
+Credit Tier AI is a credit decisioning platform that combines alternative data, policy guardrails, and explainable AI to deliver fast, auditable credit outcomes. Built for financial inclusion, it helps banks and fintechs serve underbanked customers with confidence.
 
 ```
 Customer Data → AI Analysis → Risk Score → Tier Assignment → Credit Decision
@@ -39,7 +39,7 @@ Customer Data → AI Analysis → Risk Score → Tier Assignment → Credit Deci
 ┌─────────────────┐     ┌─────────────────┐     ┌─────────────────┐
 │   Dashboard     │────▶│ Decisioning API │────▶│  PostgreSQL     │
 │   (React)       │     │  (Spring Boot)  │     │  (pgvector)     │
-│   Port: 5173    │     │   Port: 8080    │     │   Port: 5433    │
+│   Port: 5173    │     │   Port: 8080    │     │   Port: 5434    │
 └─────────────────┘     └────────┬────────┘     └─────────────────┘
                                  │
                     ┌────────────┴────────────┐
@@ -88,6 +88,12 @@ Customer Data → AI Analysis → Risk Score → Tier Assignment → Credit Deci
 ```bash
 cd infra
 docker compose up -d postgres
+```
+
+### 1A. (Demo) Start Full Backend Stack
+
+```bash
+./scripts/demo-up.sh
 ```
 
 ### 2. Start the Model Service

@@ -1,4 +1,4 @@
-version: 1
+version: 2
 updated_at: 2025-12-18
 policy_name: TierMappingAndLimits
 inputs:
@@ -10,6 +10,24 @@ routing:
       reason_code: "LOW_CONFIDENCE"
     - condition: "score >= 0.45 and score < 0.55"
       reason_code: "BORDERLINE_SCORE"
+    - condition: "debt_payment_ratio >= 0.50"
+      reason_code: "HIGH_DEBT_RATIO"
+    - condition: "repayment_on_time_ratio < 0.70"
+      reason_code: "LOW_REPAYMENT"
+    - condition: "inflow_90d < outflow_90d"
+      reason_code: "NEGATIVE_CASHFLOW"
+    - condition: "bank_account_age_days < 180"
+      reason_code: "NEW_BANK_ACCOUNT"
+    - condition: "overdraft_events_90d >= 3"
+      reason_code: "HIGH_OVERDRAFTS"
+    - condition: "avg_monthly_savings < 1000"
+      reason_code: "LOW_SAVINGS"
+    - condition: "cash_withdrawal_ratio > 0.60"
+      reason_code: "CASH_HEAVY"
+    - condition: "salary_inflow_ratio < 0.40"
+      reason_code: "LOW_SALARY_SHARE"
+    - condition: "mobile_money_active_days_90d < 30"
+      reason_code: "LOW_MOBILE_MONEY_ACTIVITY"
 tier_mapping:
   # Tier 1 is best, Tier 5 is worst
   - tier: 1
@@ -40,6 +58,15 @@ limits:
     high: {when: "confidence >= 0.80", multiplier: 1.2}
     mid:  {when: "confidence >= 0.65 and confidence < 0.80", multiplier: 1.0}
     low:  {when: "confidence < 0.65", multiplier: 0.8}
+  product_multipliers:
+    BNPL: 0.5
+    BUY_NOW_PAY_LATER: 0.5
+    SME_LOAN: 1.5
+    SALARY_ADVANCE: 0.8
+  affordability_cap:
+    inflow_ratio: 0.30
+    balance_multiplier: 3.0
+    reason_code: "AFFORDABILITY_CAP"
 agent_adjustments:
   # Adjustments are bounded and require evidence backed reason codes.
   max_tier_delta: 1
@@ -62,3 +89,14 @@ guardrails:
   notes:
     - "Region and neighborhood can be proxies for protected traits. Treat as optional context only."
     - "LLM outputs must not modify tier or decision. LLM is for explanation and guidance only."
+outcome_adjustments:
+  - when: "status != PAID"
+    action: "REJECT"
+    reason_code: "OUTSTANDING_BALANCE"
+  - when: "status == DEFAULT and observed_at within 180d"
+    action: "REJECT"
+    reason_code: "PRIOR_DEFAULT"
+  - when: "status == LATE and observed_at within 90d"
+    action: "REVIEW"
+    limit_multiplier: 0.5
+    reason_code: "PRIOR_LATE"

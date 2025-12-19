@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: credit
       POSTGRES_DB: credit_tier_ai
     ports:
-      - "5433:5432"
+      - "5434:5432"
     volumes:
       - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
@@ -58,4 +58,3 @@ services:
     environment:
       DATABASE_URL: postgresql://credit:credit@postgres:5432/credit_tier_ai
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-

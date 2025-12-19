@@ -42,6 +42,24 @@ public class ScoreResponse {
     private List<TopFactor> topFactors;
     
     private String explanation;
+
+    @JsonProperty("missing_evidence_checklist")
+    private List<String> missingEvidenceChecklist;
+
+    @JsonProperty("safe_improvement_tips")
+    private List<String> safeImprovementTips;
+
+    @JsonProperty("risk_flags")
+    private List<String> riskFlags;
+
+    @JsonProperty("anomaly_signals")
+    private List<String> anomalySignals;
+
+    @JsonProperty("policy_conflicts")
+    private List<String> policyConflicts;
+
+    @JsonProperty("agent_suggestions")
+    private List<AgentSuggestion> agentSuggestions;
     
     @JsonProperty("similar_cases")
     private List<SimilarCase> similarCases;
@@ -71,5 +89,15 @@ public class ScoreResponse {
         private Double similarity;
         private Integer tier;
         private String decision;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class AgentSuggestion {
+        private String title;
+        private String description;
+        private String action;
     }
 }

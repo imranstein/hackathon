@@ -52,18 +52,27 @@ class FeaturePreprocessor:
     }
     
     def __init__(
-        self, 
+        self,
         medians: Optional[dict[str, float]] = None,
         scales: Optional[dict[str, float]] = None
     ):
         """Initialize preprocessor with optional custom statistics."""
+        self.feature_order = tuple(self.FEATURE_ORDER)
         self.medians = medians or self.DEFAULT_MEDIANS.copy()
         self.scales = scales or self.DEFAULT_SCALES.copy()
+        self._median_array = np.array(
+            [self.medians[feat] for feat in self.feature_order],
+            dtype=float
+        )
+        self._scale_array = np.array(
+            [self.scales[feat] for feat in self.feature_order],
+            dtype=float
+        )
     
     def impute_missing(self, features: dict[str, Optional[float]]) -> dict[str, float]:
         """Impute missing values with median."""
         imputed = {}
-        for feat in self.FEATURE_ORDER:
+        for feat in self.feature_order:
             value = features.get(feat)
             if value is None:
                 imputed[feat] = self.medians[feat]
@@ -74,24 +83,34 @@ class FeaturePreprocessor:
     def scale_features(self, features: dict[str, float]) -> dict[str, float]:
         """Scale features using standard scaling (mean-centered, unit variance)."""
         scaled = {}
-        for feat in self.FEATURE_ORDER:
+        for feat in self.feature_order:
             value = features[feat]
             median = self.medians[feat]
             scale = self.scales[feat]
-            # Robust scaling: (x - median) / scale
             scaled[feat] = (value - median) / scale if scale != 0 else 0.0
         return scaled
     
     def to_array(self, features: dict[str, float]) -> np.ndarray:
         """Convert feature dict to numpy array in correct order."""
-        return np.array([features[feat] for feat in self.FEATURE_ORDER])
+        return np.array([features[feat] for feat in self.feature_order], dtype=float)
     
     def preprocess(self, features: dict[str, Optional[float]]) -> np.ndarray:
         """Full preprocessing pipeline: impute -> scale -> to array."""
-        imputed = self.impute_missing(features)
-        scaled = self.scale_features(imputed)
-        return self.to_array(scaled)
+        values = np.array(
+            [
+                (features.get(feat) if features.get(feat) is not None else np.nan)
+                for feat in self.feature_order
+            ],
+            dtype=float
+        )
+        imputed = np.where(np.isnan(values), self._median_array, values)
+        scaled = np.where(
+            self._scale_array != 0,
+            (imputed - self._median_array) / self._scale_array,
+            0.0
+        )
+        return scaled
     
     def get_feature_names(self) -> list[str]:
         """Get ordered list of feature names."""
-        return self.FEATURE_ORDER.copy()
+        return list(self.feature_order)

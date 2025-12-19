@@ -101,6 +101,26 @@ public class AgentController {
                 .build();
         
         agentActionRepository.save(action);
+
+        if ("OVERRIDE_TIER".equals(request.getActionType())) {
+            int overrideTier = request.getOverrideToTier();
+            String updatedDecision = policyEngine.determineDecision(
+                    overrideTier,
+                    decision.getScore(),
+                    decision.getConfidence()
+            );
+            int updatedLimit = policyEngine.calculateLimit(overrideTier, decision.getConfidence());
+
+            List<String> updatedReasons = new ArrayList<>(decision.getReasonsJson());
+            updatedReasons.add("AGENT_OVERRIDE");
+
+            decision.setTier(overrideTier);
+            decision.setDecision(updatedDecision);
+            decision.setLimitAmount(updatedLimit);
+            decision.setReasonsJson(updatedReasons);
+
+            decisionRepository.save(decision);
+        }
         
         log.info("Agent action logged: actionId={}, decisionId={}, actionType={}", 
                 action.getActionId(), decisionId, request.getActionType());

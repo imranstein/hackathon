@@ -223,7 +223,7 @@ class PolicyEnginePropertyTest {
         assertThat(result.getDecision()).isIn("APPROVE", "REVIEW", "REJECT");
         assertThat(result.getLimitAmount()).isGreaterThanOrEqualTo(0);
         assertThat(result.getCurrency()).isEqualTo("ETB");
-        assertThat(result.getPolicyVersion()).isEqualTo("1");
+        assertThat(result.getPolicyVersion()).isEqualTo("2");
         assertThat(result.getReasons()).isNotNull();
     }
 }

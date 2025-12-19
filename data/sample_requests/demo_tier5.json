@@ -1,0 +1,15 @@
+{
+  "as_of": "2025-12-18T08:00:00Z",
+  "features": {
+    "wallet_age_days": 120,
+    "inflow_90d": 12000,
+    "outflow_90d": 14000,
+    "inflow_volatility": 0.75,
+    "avg_balance_90d": 1500,
+    "savings_buffer_ratio": 0.02,
+    "debt_payment_ratio": 0.6,
+    "repayment_on_time_ratio": 0.45,
+    "employment_tenure_months": 6,
+    "income_sources_count": 1
+  }
+}

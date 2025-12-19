@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Credit Tier AI Decisioning API
-  version: 1.0.0
+  version: 1.3.0
   description: >
     Decisioning API that orchestrates scoring, policy tiering (1..5), audit logging,
     agent workflow actions, and outcome ingestion.
@@ -56,8 +56,12 @@ paths:
           schema: {type: integer, minimum: 1, maximum: 5}
           required: false
         - in: query
-          name: limit
-          schema: {type: integer, default: 50, minimum: 1, maximum: 200}
+          name: page
+          schema: {type: integer, default: 0, minimum: 0}
+          required: false
+        - in: query
+          name: size
+          schema: {type: integer, default: 20, minimum: 1, maximum: 200}
           required: false
       responses:
         '200':
@@ -70,9 +74,10 @@ paths:
                   items:
                     type: array
                     items: {$ref: '#/components/schemas/DecisionRecord'}
-                  next_cursor:
-                    type: string
-                    nullable: true
+                  page: {type: integer}
+                  size: {type: integer}
+                  total: {type: integer}
+                  totalPages: {type: integer}
   /review/queue:
     get:
       tags: [Agents]
@@ -81,7 +86,7 @@ paths:
       parameters:
         - in: query
           name: limit
-          schema: {type: integer, default: 50, minimum: 1, maximum: 200}
+          schema: {type: integer, default: 20, minimum: 1, maximum: 200}
       responses:
         '200':
           description: Review queue
@@ -93,6 +98,8 @@ paths:
                   items:
                     type: array
                     items: {$ref: '#/components/schemas/DecisionRecord'}
+                  count:
+                    type: integer
   /agent/actions:
     post:
       tags: [Agents]
@@ -155,30 +162,23 @@ components:
           description: Customer reference, should be hashed or pseudonymous.
         product_type:
           type: string
-          enum: [MICRO_LOAN, BNPL, SME_WORKING_CAPITAL, SALARY_ADVANCE]
+          enum: [MICRO_LOAN, BNPL, BUY_NOW_PAY_LATER, SME_LOAN, SME_WORKING_CAPITAL, SALARY_ADVANCE]
         as_of:
           type: string
           format: date-time
         features:
           $ref: '#/components/schemas/FeatureSnapshot'
-        agent_context:
-          type: object
-          nullable: true
-          properties:
-            agent_id: {type: string}
-            channel: {type: string, enum: [BRANCH, FIELD, CALL_CENTER, API_PARTNER]}
     FeatureSnapshot:
       type: object
       required: [wallet_age_days, inflow_90d, inflow_volatility, outflow_90d, avg_balance_90d]
       properties:
         wallet_age_days: {type: integer, minimum: 0, maximum: 3650}
-        inflow_30d: {type: number, minimum: 0, nullable: true}
         inflow_90d: {type: number, minimum: 0}
         outflow_90d: {type: number, minimum: 0}
-        inflow_volatility: {type: number, minimum: 0, maximum: 5}
+        inflow_volatility: {type: number, minimum: 0, maximum: 10}
         avg_balance_90d: {type: number, minimum: 0}
-        savings_buffer_ratio: {type: number, minimum: 0, maximum: 10, nullable: true}
-        debt_payment_ratio: {type: number, minimum: 0, maximum: 10, nullable: true}
+        savings_buffer_ratio: {type: number, minimum: 0, maximum: 5, nullable: true}
+        debt_payment_ratio: {type: number, minimum: 0, maximum: 1, nullable: true}
         repayment_on_time_ratio: {type: number, minimum: 0, maximum: 1, nullable: true}
         employment_tenure_months: {type: integer, minimum: 0, maximum: 240, nullable: true}
         income_sources_count: {type: integer, minimum: 0, maximum: 10, nullable: true}
@@ -186,6 +186,12 @@ components:
           type: string
           nullable: true
           description: Optional context, treat carefully.
+        bank_account_age_days: {type: integer, minimum: 0, nullable: true}
+        avg_monthly_savings: {type: number, minimum: 0, nullable: true}
+        overdraft_events_90d: {type: integer, minimum: 0, nullable: true}
+        cash_withdrawal_ratio: {type: number, minimum: 0, maximum: 1, nullable: true}
+        salary_inflow_ratio: {type: number, minimum: 0, maximum: 1, nullable: true}
+        mobile_money_active_days_90d: {type: integer, minimum: 0, maximum: 90, nullable: true}
     ScoreResponse:
       type: object
       required: [trace_id, decision_id, score, confidence, tier, decision, limit_amount, currency, reasons, top_factors]
@@ -212,6 +218,36 @@ components:
         explanation:
           type: string
           nullable: true
+        missing_evidence_checklist:
+          type: array
+          nullable: true
+          items: {type: string}
+        safe_improvement_tips:
+          type: array
+          nullable: true
+          items: {type: string}
+        risk_flags:
+          type: array
+          nullable: true
+          items: {type: string}
+        anomaly_signals:
+          type: array
+          nullable: true
+          items: {type: string}
+        policy_conflicts:
+          type: array
+          nullable: true
+          items: {type: string}
+        agent_suggestions:
+          type: array
+          nullable: true
+          items:
+            type: object
+            required: [title, description, action]
+            properties:
+              title: {type: string}
+              description: {type: string}
+              action: {type: string}
         similar_cases:
           type: array
           nullable: true

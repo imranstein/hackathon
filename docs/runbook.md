@@ -9,10 +9,21 @@
 1. cd infra
 2. docker compose up -d
 3. Verify:
-   - Postgres: localhost:5432
+   - Postgres: localhost:5434
    - decisioning-api: localhost:8080
    - model-service: localhost:8000
    - ai-service: localhost:8010
+
+## Quick start (demo)
+- `./scripts/demo-up.sh`
+
+## Demo checklist
+- `docs/demo-checklist.md`
+
+## Health checks
+- Model service: `http://localhost:8000/health`
+- Decisioning API: `http://localhost:8080/meta`
+- AI service: `http://localhost:8010/health`
 
 ## Seed data
 - Synthetic training data: data/synthetic/train.csv

@@ -67,6 +67,12 @@ components:
         employment_tenure_months: {type: integer, nullable: true}
         income_sources_count: {type: integer, nullable: true}
         region_code: {type: string, nullable: true}
+        bank_account_age_days: {type: integer, nullable: true}
+        avg_monthly_savings: {type: number, nullable: true}
+        overdraft_events_90d: {type: integer, nullable: true}
+        cash_withdrawal_ratio: {type: number, nullable: true}
+        salary_inflow_ratio: {type: number, nullable: true}
+        mobile_money_active_days_90d: {type: integer, nullable: true}
     InferResponse:
       type: object
       required: [risk_score, confidence, top_factors, model_version]

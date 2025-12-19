@@ -28,16 +28,20 @@ class InferenceService:
         self.preprocessor = FeaturePreprocessor()
         self.model = None
         self.model_path = model_path or self.MODEL_PATH
+        self.feature_names = self.preprocessor.get_feature_names()
+        self._coef = None
         self._load_model()
     
     def _load_model(self):
         """Load trained model from disk."""
         if self.model_path.exists():
             self.model = joblib.load(self.model_path)
+            self._coef = self.model.coef_[0]
         else:
             # If no model exists, use a simple heuristic model
             # This will be replaced when we train the actual model
             self.model = None
+            self._coef = None
     
     def _calculate_heuristic_score(self, features: FeatureSnapshot) -> tuple[float, float]:
         """Calculate risk score using simple heuristics when no ML model available.
@@ -189,19 +193,14 @@ class InferenceService:
             certainty = abs(risk_score - 0.5) * 2
             confidence = max(0.3, min(1.0, certainty + 0.3))
             
-            # Get feature importances from coefficients
-            coefs = self.model.coef_[0]
-            feature_names = self.preprocessor.get_feature_names()
-            
-            factor_list = [
-                (name, float(coef * X[0, i]))
-                for i, (name, coef) in enumerate(zip(feature_names, coefs))
-            ]
-            factor_list.sort(key=lambda x: abs(x[1]), reverse=True)
-            
+            contributions = self._coef * X[0]
+            top_idx = np.argsort(np.abs(contributions))[::-1][:3]
             top_factors = [
-                TopFactor(feature=name, contribution=round(contrib, 4))
-                for name, contrib in factor_list[:3]
+                TopFactor(
+                    feature=self.feature_names[idx],
+                    contribution=round(float(contributions[idx]), 4)
+                )
+                for idx in top_idx
             ]
         else:
             # Use heuristic model

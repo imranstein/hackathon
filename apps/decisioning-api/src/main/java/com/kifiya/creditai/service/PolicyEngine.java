@@ -1,13 +1,17 @@
 package com.kifiya.creditai.service;
 
+import com.kifiya.creditai.dto.FeatureSnapshotDto;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Policy Engine that maps scores to tiers, decisions, and limits.
@@ -21,7 +25,7 @@ import java.util.List;
 @Service
 public class PolicyEngine {
     
-    public static final String POLICY_VERSION = "1";
+    public static final String POLICY_VERSION = "2";
     public static final String CURRENCY = "ETB";
     
     // Tier thresholds (score boundaries)
@@ -46,6 +50,25 @@ public class PolicyEngine {
     private static final double LOW_CONFIDENCE_THRESHOLD = 0.55;
     private static final double BORDERLINE_SCORE_LOW = 0.45;
     private static final double BORDERLINE_SCORE_HIGH = 0.55;
+
+    // Business signal thresholds
+    private static final double HIGH_DEBT_RATIO = 0.50;
+    private static final double LOW_REPAYMENT_RATIO = 0.70;
+    private static final double HIGH_VOLATILITY = 0.70;
+    private static final double LOW_BALANCE = 3000.0;
+    private static final int THIN_WALLET_DAYS = 90;
+
+    // Banking signal thresholds
+    private static final int LOW_BANK_ACCOUNT_AGE_DAYS = 180;
+    private static final int HIGH_OVERDRAFT_EVENTS = 3;
+    private static final double LOW_SAVINGS_AMOUNT = 1000.0;
+    private static final double CASH_HEAVY_RATIO = 0.6;
+    private static final double LOW_SALARY_SHARE = 0.4;
+    private static final int LOW_ACTIVITY_DAYS = 30;
+
+    // Outcome lookback windows
+    private static final int DEFAULT_LOOKBACK_DAYS = 180;
+    private static final int LATE_LOOKBACK_DAYS = 90;
     
     /**
      * Map a risk score and confidence to a complete tier result.
@@ -60,6 +83,70 @@ public class PolicyEngine {
         int limit = calculateLimit(tier, confidence);
         List<String> reasons = determineReasons(score, confidence);
         
+        return TierResult.builder()
+                .tier(tier)
+                .decision(decision)
+                .limitAmount(limit)
+                .currency(CURRENCY)
+                .reasons(reasons)
+                .policyVersion(POLICY_VERSION)
+                .build();
+    }
+
+    /**
+     * Apply policy with business signals, product rules, and recent outcome context.
+     */
+    public TierResult applyPolicy(
+            double score,
+            double confidence,
+            FeatureSnapshotDto features,
+            String productType,
+            OutcomeSignal outcomeSignal
+    ) {
+        TierResult base = mapScoreToTier(score, confidence);
+        List<String> reasons = new ArrayList<>(base.getReasons());
+        reasons.addAll(evaluateRiskSignals(features));
+
+        int tier = base.getTier();
+        String decision = base.getDecision();
+        int limit = base.getLimitAmount();
+
+        if (outcomeSignal != null) {
+            if (!"PAID".equals(outcomeSignal.getStatus())) {
+                reasons.add("OUTSTANDING_BALANCE");
+                if ("DEFAULT".equals(outcomeSignal.getStatus())) {
+                    reasons.add("PRIOR_DEFAULT");
+                }
+                if ("LATE".equals(outcomeSignal.getStatus())) {
+                    reasons.add("PRIOR_LATE");
+                }
+                tier = 5;
+                decision = "REJECT";
+                limit = 0;
+            } else if (isRecentOutcome(outcomeSignal.getObservedAt(), LATE_LOOKBACK_DAYS)
+                    && "LATE".equals(outcomeSignal.getStatus())) {
+                reasons.add("PRIOR_LATE");
+                decision = "REVIEW";
+                limit = (int) Math.round(limit * 0.5);
+            }
+        }
+
+        if (tier <= 2 && requiresManualReview(reasons)) {
+            decision = "REVIEW";
+            reasons.add("RISK_SIGNAL_REVIEW");
+        }
+
+        limit = applyProductMultiplier(limit, productType);
+        int cappedLimit = applyAffordabilityCap(limit, features);
+        if (cappedLimit < limit) {
+            reasons.add("AFFORDABILITY_CAP");
+        }
+        limit = cappedLimit;
+
+        if ("REJECT".equals(decision)) {
+            limit = 0;
+        }
+
         return TierResult.builder()
                 .tier(tier)
                 .decision(decision)
@@ -164,6 +251,98 @@ public class PolicyEngine {
         
         return reasons;
     }
+
+    public List<String> evaluateRiskSignals(FeatureSnapshotDto features) {
+        List<String> reasons = new ArrayList<>();
+
+        if (features.getInflow90d() < features.getOutflow90d()) {
+            reasons.add("NEGATIVE_CASHFLOW");
+        }
+        if (features.getDebtPaymentRatio() != null
+                && features.getDebtPaymentRatio() >= HIGH_DEBT_RATIO) {
+            reasons.add("HIGH_DEBT_RATIO");
+        }
+        if (features.getRepaymentOnTimeRatio() != null
+                && features.getRepaymentOnTimeRatio() < LOW_REPAYMENT_RATIO) {
+            reasons.add("LOW_REPAYMENT");
+        }
+        if (features.getInflowVolatility() > HIGH_VOLATILITY) {
+            reasons.add("HIGH_VOLATILITY");
+        }
+        if (features.getAvgBalance90d() < LOW_BALANCE) {
+            reasons.add("LOW_BALANCE");
+        }
+        if (features.getWalletAgeDays() < THIN_WALLET_DAYS) {
+            reasons.add("THIN_WALLET");
+        }
+
+        if (features.getBankAccountAgeDays() != null
+                && features.getBankAccountAgeDays() < LOW_BANK_ACCOUNT_AGE_DAYS) {
+            reasons.add("NEW_BANK_ACCOUNT");
+        }
+        if (features.getOverdraftEvents90d() != null
+                && features.getOverdraftEvents90d() >= HIGH_OVERDRAFT_EVENTS) {
+            reasons.add("HIGH_OVERDRAFTS");
+        }
+        if (features.getAvgMonthlySavings() != null
+                && features.getAvgMonthlySavings() < LOW_SAVINGS_AMOUNT) {
+            reasons.add("LOW_SAVINGS");
+        }
+        if (features.getCashWithdrawalRatio() != null
+                && features.getCashWithdrawalRatio() > CASH_HEAVY_RATIO) {
+            reasons.add("CASH_HEAVY");
+        }
+        if (features.getSalaryInflowRatio() != null
+                && features.getSalaryInflowRatio() < LOW_SALARY_SHARE) {
+            reasons.add("LOW_SALARY_SHARE");
+        }
+        if (features.getMobileMoneyActiveDays90d() != null
+                && features.getMobileMoneyActiveDays90d() < LOW_ACTIVITY_DAYS) {
+            reasons.add("LOW_MOBILE_MONEY_ACTIVITY");
+        }
+
+        return reasons;
+    }
+
+    private boolean requiresManualReview(List<String> reasons) {
+        return reasons.contains("HIGH_DEBT_RATIO")
+                || reasons.contains("LOW_REPAYMENT")
+                || reasons.contains("NEGATIVE_CASHFLOW");
+    }
+
+    private int applyProductMultiplier(int limit, String productType) {
+        if (limit == 0 || productType == null) {
+            return limit;
+        }
+
+        String normalized = productType.trim().toUpperCase(Locale.ROOT);
+        double multiplier = switch (normalized) {
+            case "BNPL", "BUY_NOW_PAY_LATER" -> 0.5;
+            case "SME_LOAN" -> 1.5;
+            case "SALARY_ADVANCE" -> 0.8;
+            default -> 1.0;
+        };
+
+        return (int) Math.round(limit * multiplier);
+    }
+
+    private int applyAffordabilityCap(int limit, FeatureSnapshotDto features) {
+        if (limit == 0) {
+            return 0;
+        }
+        int inflowCap = (int) Math.round(features.getInflow90d() * 0.30);
+        int balanceCap = (int) Math.round(features.getAvgBalance90d() * 3.0);
+        int cap = Math.max(0, Math.min(inflowCap, balanceCap));
+        return Math.min(limit, cap);
+    }
+
+    private boolean isRecentOutcome(OffsetDateTime observedAt, int windowDays) {
+        if (observedAt == null) {
+            return false;
+        }
+        long days = ChronoUnit.DAYS.between(observedAt, OffsetDateTime.now());
+        return days >= 0 && days <= windowDays;
+    }
     
     /**
      * Validate that an override is within bounds.
@@ -186,5 +365,15 @@ public class PolicyEngine {
         private String currency;
         private List<String> reasons;
         private String policyVersion;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class OutcomeSignal {
+        private String status;
+        private Integer daysLate;
+        private OffsetDateTime observedAt;
     }
 }

@@ -1,5 +1,6 @@
 package com.kifiya.creditai.dto;
 
+import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -7,6 +8,8 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+
+import java.util.Set;
 
 /**
  * Feature snapshot DTO - customer financial metrics for scoring.
@@ -16,6 +19,13 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class FeatureSnapshotDto {
+
+    private static final Set<String> PROHIBITED_FEATURES = Set.of(
+            "gender",
+            "religion",
+            "ethnicity",
+            "political_affiliation"
+    );
     
     @NotNull(message = "wallet_age_days is required")
     @Min(value = 0, message = "wallet_age_days must be >= 0")
@@ -59,4 +69,31 @@ public class FeatureSnapshotDto {
     
     @JsonProperty("region_code")
     private String regionCode;
+
+    // Optional banking signals
+    @JsonProperty("bank_account_age_days")
+    private Integer bankAccountAgeDays;
+
+    @JsonProperty("avg_monthly_savings")
+    private Double avgMonthlySavings;
+
+    @JsonProperty("overdraft_events_90d")
+    private Integer overdraftEvents90d;
+
+    @JsonProperty("cash_withdrawal_ratio")
+    private Double cashWithdrawalRatio;
+
+    @JsonProperty("salary_inflow_ratio")
+    private Double salaryInflowRatio;
+
+    @JsonProperty("mobile_money_active_days_90d")
+    private Integer mobileMoneyActiveDays90d;
+
+    @JsonAnySetter
+    public void handleUnknownFeature(String key, Object value) {
+        if (PROHIBITED_FEATURES.contains(key)) {
+            throw new IllegalArgumentException("Prohibited feature cannot be used for scoring: " + key);
+        }
+        throw new IllegalArgumentException("Unknown feature not supported: " + key);
+    }
 }
