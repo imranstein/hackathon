@@ -1,4 +1,17 @@
-/.DS_Store
-/.kiro
-/.vscode
-/.venv
+# System files
+.DS_Store
+**/.DS_Store
+
+# IDE
+.kiro/
+.vscode/
+
+# Python virtual environments (anywhere in project)
+**/.venv/
+**/venv/
+**/__pycache__/
+*.pyc
+
+# Large binary files
+*.dylib
+*.so
