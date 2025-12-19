@@ -1,0 +1,19 @@
+{
+  "request_id": "req-0002",
+  "customer_ref": "cust_hash_002",
+  "product_type": "SALARY_ADVANCE",
+  "as_of": "2025-12-18T08:00:00Z",
+  "features": {
+    "wallet_age_days": 45,
+    "inflow_90d": 42000,
+    "outflow_90d": 41000,
+    "inflow_volatility": 1.9,
+    "avg_balance_90d": 1200,
+    "savings_buffer_ratio": 0.05,
+    "debt_payment_ratio": 0.6,
+    "repayment_on_time_ratio": 0.5,
+    "employment_tenure_months": 2,
+    "income_sources_count": 1,
+    "region_code": "OR"
+  }
+}

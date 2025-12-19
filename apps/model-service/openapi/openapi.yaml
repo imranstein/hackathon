@@ -1,0 +1,101 @@
+openapi: 3.0.3
+info:
+  title: Credit Tier AI Model Service API
+  version: 1.0.0
+  description: Model inference and evaluation service.
+servers:
+  - url: http://localhost:8000
+tags:
+  - name: Model
+paths:
+  /infer:
+    post:
+      tags: [Model]
+      summary: Run risk inference on a feature snapshot
+      operationId: infer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InferRequest'
+      responses:
+        '200':
+          description: Inference result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InferResponse'
+  /evaluate:
+    post:
+      tags: [Model]
+      summary: Evaluate model on a dataset (hackathon use)
+      operationId: evaluate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EvaluateRequest'
+      responses:
+        '200':
+          description: Evaluation metrics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvaluateResponse'
+components:
+  schemas:
+    InferRequest:
+      type: object
+      required: [as_of, features]
+      properties:
+        as_of: {type: string, format: date-time}
+        features:
+          $ref: '#/components/schemas/FeatureSnapshot'
+    FeatureSnapshot:
+      type: object
+      properties:
+        wallet_age_days: {type: integer}
+        inflow_90d: {type: number}
+        outflow_90d: {type: number}
+        inflow_volatility: {type: number}
+        avg_balance_90d: {type: number}
+        savings_buffer_ratio: {type: number, nullable: true}
+        debt_payment_ratio: {type: number, nullable: true}
+        repayment_on_time_ratio: {type: number, nullable: true}
+        employment_tenure_months: {type: integer, nullable: true}
+        income_sources_count: {type: integer, nullable: true}
+        region_code: {type: string, nullable: true}
+    InferResponse:
+      type: object
+      required: [risk_score, confidence, top_factors, model_version]
+      properties:
+        risk_score: {type: number, minimum: 0, maximum: 1}
+        confidence: {type: number, minimum: 0, maximum: 1}
+        top_factors:
+          type: array
+          items:
+            type: object
+            required: [feature, contribution]
+            properties:
+              feature: {type: string}
+              contribution: {type: number}
+        model_version: {type: string}
+    EvaluateRequest:
+      type: object
+      required: [dataset_path]
+      properties:
+        dataset_path: {type: string, description: Path inside container or mounted volume}
+    EvaluateResponse:
+      type: object
+      required: [f1, precision, recall, confusion_matrix]
+      properties:
+        f1: {type: number}
+        precision: {type: number}
+        recall: {type: number}
+        confusion_matrix:
+          type: array
+          items:
+            type: array
+            items: {type: integer}

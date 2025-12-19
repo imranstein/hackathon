@@ -1,0 +1,476 @@
+version: 1
+updated_at: 2025-12-18
+notes:
+  - Reason codes are selected by agents and must include required evidence fields.
+  - Notes text is optional and not used for training by default.
+  - Fields marked as pii_allowed: false must not contain PII.
+categories:
+  - DATA_QUALITY
+  - VERIFICATION
+  - INCOME
+  - EMPLOYMENT
+  - BEHAVIOR
+  - BANKING
+  - EXCEPTION
+  - RISK_CONTEXT
+reason_codes:
+  - code: DQ_MISSING_BANK_STATEMENT
+    category: DATA_QUALITY
+    description: Bank statement not provided or unreadable.
+    affects_policy: true
+    max_tier_adjustment: 0
+    required_fields_schema:
+      type: object
+      required: [missing_period_days]
+      properties:
+        missing_period_days: {type: integer, minimum: 7, maximum: 365}
+        source: {type: string, enum: [BANK_PDF, OPEN_BANKING, SCREENSHOT, OTHER]}
+      additionalProperties: false
+  - code: DQ_INCOMPLETE_WORK_HISTORY
+    category: DATA_QUALITY
+    description: Work history is incomplete or inconsistent.
+    affects_policy: true
+    max_tier_adjustment: 0
+    required_fields_schema:
+      type: object
+      required: [missing_months]
+      properties:
+        missing_months: {type: integer, minimum: 1, maximum: 120}
+        suspected_reason: {type: string, enum: [UNDECLARED_JOB, DATA_ENTRY_ERROR, UNKNOWN]}
+      additionalProperties: false
+  - code: DQ_WRONG_EMPLOYER_INFO
+    category: DATA_QUALITY
+    description: Employer name or details were incorrect and have been corrected.
+    affects_policy: true
+    max_tier_adjustment: 0
+    required_fields_schema:
+      type: object
+      required: [correction_type]
+      properties:
+        correction_type: {type: string, enum: [NAME_FIX, CONTACT_FIX, ADDRESS_FIX, OTHER]}
+        verified_by: {type: string, description: Agent or supervisor id, pii_allowed: false}
+      additionalProperties: false
+  - code: DQ_DUPLICATE_CUSTOMER_RECORD
+    category: DATA_QUALITY
+    description: Duplicate customer record detected and merged.
+    affects_policy: true
+    max_tier_adjustment: 0
+    required_fields_schema:
+      type: object
+      required: [merge_method]
+      properties:
+        merge_method: {type: string, enum: [NATIONAL_ID_MATCH, PHONE_MATCH, BIOMETRIC_MATCH, MANUAL]}
+      additionalProperties: false
+
+  - code: VER_KYC_VERIFIED
+    category: VERIFICATION
+    description: KYC verified by agent or system.
+    affects_policy: true
+    max_tier_adjustment: 1
+    required_fields_schema:
+      type: object
+      required: [verification_method, verified_at]
+      properties:
+        verification_method: {type: string, enum: [NATIONAL_ID, PASSPORT, BIOMETRIC, THIRD_PARTY]}
+        verified_at: {type: string, format: date-time}
+        verifier_role: {type: string, enum: [AGENT, SUPERVISOR, SYSTEM]}
+      additionalProperties: false
+  - code: VER_ADDRESS_VERIFIED
+    category: VERIFICATION
+    description: Address verified via document or visit.
+    affects_policy: true
+    max_tier_adjustment: 1
+    required_fields_schema:
+      type: object
+      required: [verification_method, verified_at]
+      properties:
+        verification_method: {type: string, enum: [UTILITY_BILL, RENT_CONTRACT, FIELD_VISIT, THIRD_PARTY]}
+        verified_at: {type: string, format: date-time}
+      additionalProperties: false
+  - code: VER_EMPLOYMENT_VERIFIED
+    category: VERIFICATION
+    description: Employment verified via employer contact or contract.
+    affects_policy: true
+    max_tier_adjustment: 1
+    required_fields_schema:
+      type: object
+      required: [verification_method, verified_at, employment_type]
+      properties:
+        verification_method: {type: string, enum: [EMPLOYER_CALL, CONTRACT, PAYSLIP, THIRD_PARTY]}
+        verified_at: {type: string, format: date-time}
+        employment_type: {type: string, enum: [FORMAL, INFORMAL, SELF_EMPLOYED]}
+      additionalProperties: false
+  - code: VER_INCOME_VERIFIED
+    category: VERIFICATION
+    description: Income verified with evidence.
+    affects_policy: true
+    max_tier_adjustment: 1
+    required_fields_schema:
+      type: object
+      required: [evidence_type, window_days, verified_at]
+      properties:
+        evidence_type: {type: string, enum: [BANK_STATEMENT, PAYSLIP, INVOICE, TAX_RECORD]}
+        window_days: {type: integer, minimum: 30, maximum: 365}
+        verified_at: {type: string, format: date-time}
+      additionalProperties: false
+
+  - code: INC_SEASONAL_INCOME_EXPLAINED
+    category: INCOME
+    description: Seasonal income pattern documented and explained.
+    affects_policy: true
+    max_tier_adjustment: 1
+    required_fields_schema:
+      type: object
+      required: [season_months, supporting_doc]
+      properties:
+        season_months: {type: array, minItems: 1, maxItems: 12, items: {type: integer, minimum: 1, maximum: 12}}
+        supporting_doc: {type: string, enum: [CONTRACT, INVOICE, LETTER, OTHER]}
+      additionalProperties: false
+  - code: INC_ONE_OFF_LARGE_TRANSFER_DOCUMENTED
+    category: INCOME
+    description: One-off large inflow documented and not recurring income.
+    affects_policy: true
+    max_tier_adjustment: 0
+    required_fields_schema:
+      type: object
+      required: [amount, currency, doc_type]
+      properties:
+        amount: {type: number, minimum: 1}
+        currency: {type: string, minLength: 3, maxLength: 3}
+        doc_type: {type: string, enum: [INVOICE, CONTRACT, SALE_RECEIPT, OTHER]}
+      additionalProperties: false
+  - code: INC_STABLE_INCOME_OVER_90D
+    category: INCOME
+    description: Stable income over 90 days confirmed by evidence.
+    affects_policy: true
+    max_tier_adjustment: 1
+    required_fields_schema:
+      type: object
+      required: [window_days, variance_ratio]
+      properties:
+        window_days: {type: integer, enum: [90, 120, 180, 365]}
+        variance_ratio: {type: number, minimum: 0, maximum: 1}
+      additionalProperties: false
+
+  - code: EMP_RECENT_JOB_CHANGE_VERIFIED
+    category: EMPLOYMENT
+    description: Recent job change verified, not a risk signal.
+    affects_policy: true
+    max_tier_adjustment: 1
+    required_fields_schema:
+      type: object
+      required: [change_date, verified_at]
+      properties:
+        change_date: {type: string, format: date}
+        verified_at: {type: string, format: date-time}
+        new_role_type: {type: string, enum: [FORMAL, INFORMAL, SELF_EMPLOYED]}
+      additionalProperties: false
+  - code: EMP_LONG_TENURE_OVER_12M
+    category: EMPLOYMENT
+    description: Tenure over 12 months confirmed.
+    affects_policy: true
+    max_tier_adjustment: 1
+    required_fields_schema:
+      type: object
+      required: [tenure_months]
+      properties:
+        tenure_months: {type: integer, minimum: 12, maximum: 240}
+      additionalProperties: false
+
+  - code: BEH_REPAYMENT_HISTORY_GOOD
+    category: BEHAVIOR
+    description: Previous repayment history is good and confirmed.
+    affects_policy: true
+    max_tier_adjustment: 1
+    required_fields_schema:
+      type: object
+      required: [loans_count, on_time_ratio]
+      properties:
+        loans_count: {type: integer, minimum: 1, maximum: 100}
+        on_time_ratio: {type: number, minimum: 0, maximum: 1}
+      additionalProperties: false
+  - code: BEH_DISPUTED_LATE_PAYMENT_RESOLVED
+    category: BEHAVIOR
+    description: Late payment was disputed and resolved as not customer fault.
+    affects_policy: true
+    max_tier_adjustment: 1
+    required_fields_schema:
+      type: object
+      required: [incident_date, resolution_doc]
+      properties:
+        incident_date: {type: string, format: date}
+        resolution_doc: {type: string, enum: [PROVIDER_LETTER, RECEIPT, SYSTEM_LOG, OTHER]}
+      additionalProperties: false
+  - code: BEH_HIGH_VOLATILITY_EXPLAINED
+    category: BEHAVIOR
+    description: High spending or inflow volatility has a documented explanation.
+    affects_policy: true
+    max_tier_adjustment: 1
+    required_fields_schema:
+      type: object
+      required: [explanation_type]
+      properties:
+        explanation_type: {type: string, enum: [SEASONAL_BUSINESS, PROJECT_PAYMENTS, FAMILY_SUPPORT, OTHER]}
+        supporting_doc: {type: string, enum: [INVOICE, CONTRACT, LETTER, NONE]}
+      additionalProperties: false
+
+  - code: BNK_OPEN_BANKING_CONNECTED
+    category: BANKING
+    description: Open banking connection established with stable data feed.
+    affects_policy: true
+    max_tier_adjustment: 1
+    required_fields_schema:
+      type: object
+      required: [provider, connected_at]
+      properties:
+        provider: {type: string, minLength: 2, maxLength: 64}
+        connected_at: {type: string, format: date-time}
+        days_of_history: {type: integer, minimum: 30, maximum: 365}
+      additionalProperties: false
+  - code: BNK_SAVINGS_BUFFER_CONFIRMED
+    category: BANKING
+    description: Savings buffer confirmed in bank statements.
+    affects_policy: true
+    max_tier_adjustment: 1
+    required_fields_schema:
+      type: object
+      required: [average_balance, currency, window_days]
+      properties:
+        average_balance: {type: number, minimum: 0}
+        currency: {type: string, minLength: 3, maxLength: 3}
+        window_days: {type: integer, minimum: 30, maximum: 365}
+      additionalProperties: false
+
+  - code: EXC_POLICY_EXCEPTION_SUPERVISOR_APPROVED
+    category: EXCEPTION
+    description: Exception approved by supervisor with documented rationale.
+    affects_policy: true
+    max_tier_adjustment: 1
+    required_fields_schema:
+      type: object
+      required: [supervisor_id, approval_at, exception_scope]
+      properties:
+        supervisor_id: {type: string, pii_allowed: false}
+        approval_at: {type: string, format: date-time}
+        exception_scope: {type: string, enum: [LIMIT_ONLY, TIER_ONLY, DECISION_ONLY]}
+      additionalProperties: false
+  - code: EXC_DISASTER_EVENT_IMPACT
+    category: EXCEPTION
+    description: Temporary hardship due to documented external disruption.
+    affects_policy: true
+    max_tier_adjustment: 1
+    required_fields_schema:
+      type: object
+      required: [event_type, start_date]
+      properties:
+        event_type: {type: string, enum: [MARKET_SHOCK, NATURAL_DISASTER, CONFLICT, OTHER]}
+        start_date: {type: string, format: date}
+        proof_doc: {type: string, enum: [NEWS, LETTER, GOV_NOTICE, OTHER]}
+      additionalProperties: false
+
+  - code: CTX_COMMUNITY_REFERENCES_VERIFIED
+    category: RISK_CONTEXT
+    description: Community references verified for informal applicants.
+    affects_policy: true
+    max_tier_adjustment: 1
+    required_fields_schema:
+      type: object
+      required: [references_count, verification_method]
+      properties:
+        references_count: {type: integer, minimum: 1, maximum: 5}
+        verification_method: {type: string, enum: [PHONE_CALL, FIELD_VISIT, LETTER]}
+      additionalProperties: false
+  - code: CTX_REGION_SIGNAL_LOW_CONFIDENCE
+    category: RISK_CONTEXT
+    description: Regional signal appears, but model confidence is low. Requires review.
+    affects_policy: true
+    max_tier_adjustment: 0
+    required_fields_schema:
+      type: object
+      required: [region_code, confidence]
+      properties:
+        region_code: {type: string, minLength: 2, maxLength: 32, pii_allowed: false}
+        confidence: {type: number, minimum: 0, maximum: 1}
+      additionalProperties: false
+
+  - code: DQ_MISSING_TRANSACTION_HISTORY
+    category: DATA_QUALITY
+    description: Transaction history window is missing or too short.
+    affects_policy: true
+    max_tier_adjustment: 0
+    required_fields_schema:
+      type: object
+      required: [available_days]
+      properties:
+        available_days: {type: integer, minimum: 0, maximum: 365}
+        expected_days: {type: integer, minimum: 30, maximum: 365}
+      additionalProperties: false
+  - code: VER_DOCUMENTS_VERIFIED_PACKAGE
+    category: VERIFICATION
+    description: Verification package completed. Multiple documents verified.
+    affects_policy: true
+    max_tier_adjustment: 1
+    required_fields_schema:
+      type: object
+      required: [docs_verified]
+      properties:
+        docs_verified:
+          type: array
+          minItems: 2
+          maxItems: 10
+          items: {type: string, enum: [KYC, ADDRESS, INCOME, EMPLOYMENT, BANK_STATEMENT]}
+      additionalProperties: false
+  - code: BNK_DEBT_OBLIGATION_CONFIRMED
+    category: BANKING
+    description: Existing debt obligations confirmed and quantified.
+    affects_policy: true
+    max_tier_adjustment: 0
+    required_fields_schema:
+      type: object
+      required: [monthly_debt_payment, currency]
+      properties:
+        monthly_debt_payment: {type: number, minimum: 0}
+        currency: {type: string, minLength: 3, maxLength: 3}
+      additionalProperties: false
+  - code: BEH_CASHFLOW_GAP_EXPLAINED
+    category: BEHAVIOR
+    description: Cashflow gaps explained with evidence.
+    affects_policy: true
+    max_tier_adjustment: 1
+    required_fields_schema:
+      type: object
+      required: [gap_days, explanation_type]
+      properties:
+        gap_days: {type: integer, minimum: 1, maximum: 180}
+        explanation_type: {type: string, enum: [SEASONAL, ONE_OFF, EMERGENCY, OTHER]}
+        supporting_doc: {type: string, enum: [INVOICE, RECEIPT, LETTER, NONE]}
+      additionalProperties: false
+  - code: INC_MULTIPLE_INCOME_SOURCES_VERIFIED
+    category: INCOME
+    description: Multiple income sources verified and consistent.
+    affects_policy: true
+    max_tier_adjustment: 1
+    required_fields_schema:
+      type: object
+      required: [sources_count, window_days]
+      properties:
+        sources_count: {type: integer, minimum: 2, maximum: 10}
+        window_days: {type: integer, minimum: 30, maximum: 365}
+      additionalProperties: false
+  - code: EMP_SELF_EMPLOYED_BUSINESS_LICENSE_VERIFIED
+    category: EMPLOYMENT
+    description: Self employed applicant has verified business license.
+    affects_policy: true
+    max_tier_adjustment: 1
+    required_fields_schema:
+      type: object
+      required: [license_type, verified_at]
+      properties:
+        license_type: {type: string, enum: [TRADE_LICENSE, TAX_CERTIFICATE, ASSOCIATION_CARD, OTHER]}
+        verified_at: {type: string, format: date-time}
+      additionalProperties: false
+  - code: VER_PHONE_OWNERSHIP_VERIFIED
+    category: VERIFICATION
+    description: Phone ownership verified.
+    affects_policy: false
+    max_tier_adjustment: 0
+    required_fields_schema:
+      type: object
+      required: [verification_method]
+      properties:
+        verification_method: {type: string, enum: [SIM_REGISTRY, OTP, FIELD_CHECK]}
+      additionalProperties: false
+  - code: DQ_FIELD_VISIT_REQUIRED
+    category: DATA_QUALITY
+    description: Field visit required to verify missing information.
+    affects_policy: true
+    max_tier_adjustment: 0
+    required_fields_schema:
+      type: object
+      required: [visit_reason]
+      properties:
+        visit_reason: {type: string, enum: [ADDRESS, EMPLOYMENT, BUSINESS_EXISTENCE, OTHER]}
+      additionalProperties: false
+  - code: BNK_OVERDRAFT_EVENT_EXPLAINED
+    category: BANKING
+    description: Overdraft event explained and documented.
+    affects_policy: true
+    max_tier_adjustment: 1
+    required_fields_schema:
+      type: object
+      required: [event_date, amount, doc_type]
+      properties:
+        event_date: {type: string, format: date}
+        amount: {type: number, minimum: 1}
+        doc_type: {type: string, enum: [BANK_LETTER, RECEIPT, OTHER]}
+      additionalProperties: false
+  - code: BEH_FRAUD_ALERT_CLEARED
+    category: BEHAVIOR
+    description: Fraud alert was investigated and cleared.
+    affects_policy: true
+    max_tier_adjustment: 1
+    required_fields_schema:
+      type: object
+      required: [alert_source, cleared_at]
+      properties:
+        alert_source: {type: string, enum: [BANK, INTERNAL, THIRD_PARTY]}
+        cleared_at: {type: string, format: date-time}
+      additionalProperties: false
+  - code: EXC_LIMIT_ONLY_INCREASE_APPROVED
+    category: EXCEPTION
+    description: Limit increase approved without changing tier.
+    affects_policy: true
+    max_tier_adjustment: 0
+    required_fields_schema:
+      type: object
+      required: [approved_at, multiplier]
+      properties:
+        approved_at: {type: string, format: date-time}
+        multiplier: {type: number, minimum: 1.0, maximum: 3.0}
+      additionalProperties: false
+  - code: CTX_GROUP_LENDING_MEMBER_VERIFIED
+    category: RISK_CONTEXT
+    description: Applicant verified as a member of a lending group with shared responsibility.
+    affects_policy: true
+    max_tier_adjustment: 1
+    required_fields_schema:
+      type: object
+      required: [group_size, verified_at]
+      properties:
+        group_size: {type: integer, minimum: 2, maximum: 50}
+        verified_at: {type: string, format: date-time}
+      additionalProperties: false
+  - code: CTX_SUPPLY_CHAIN_CONTRACT_VERIFIED
+    category: RISK_CONTEXT
+    description: Supply chain contract verified for predictable income.
+    affects_policy: true
+    max_tier_adjustment: 1
+    required_fields_schema:
+      type: object
+      required: [contract_term_months]
+      properties:
+        contract_term_months: {type: integer, minimum: 1, maximum: 60}
+        doc_type: {type: string, enum: [CONTRACT, PO, INVOICE, OTHER]}
+      additionalProperties: false
+  - code: BEH_DEVICE_SIGNAL_CONSISTENT
+    category: BEHAVIOR
+    description: Device signals are consistent and stable.
+    affects_policy: false
+    max_tier_adjustment: 0
+    required_fields_schema:
+      type: object
+      required: [signal_source]
+      properties:
+        signal_source: {type: string, enum: [DEVICE_FINGERPRINT, SIM, APP_USAGE]}
+      additionalProperties: false
+  - code: DQ_EXTERNAL_DATA_PROVIDER_DOWN
+    category: DATA_QUALITY
+    description: External data provider unavailable, partial scoring used.
+    affects_policy: true
+    max_tier_adjustment: 0
+    required_fields_schema:
+      type: object
+      required: [provider_name]
+      properties:
+        provider_name: {type: string, minLength: 2, maxLength: 64}
+      additionalProperties: false

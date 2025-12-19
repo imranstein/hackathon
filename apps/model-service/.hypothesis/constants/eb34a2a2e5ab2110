@@ -1,0 +1,4 @@
+# file: /Users/imranabdul/Documents/GitHub/Kifiya/hackathon /apps/model-service/models/feature_snapshot.py
+# hypothesis_version: 6.141.1
+
+['*', 'avg_balance_90d', 'before', 'debt_payment_ratio', 'ethnicity', 'gender', 'income_sources_count', 'inflow_90d', 'inflow_volatility', 'outflow_90d', 'religion', 'savings_buffer_ratio', 'wallet_age_days']

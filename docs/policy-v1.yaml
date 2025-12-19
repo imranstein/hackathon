@@ -1,0 +1,64 @@
+version: 1
+updated_at: 2025-12-18
+policy_name: TierMappingAndLimits
+inputs:
+  score_range: [0.0, 1.0]
+  confidence_range: [0.0, 1.0]
+routing:
+  review_if:
+    - condition: "confidence < 0.55"
+      reason_code: "LOW_CONFIDENCE"
+    - condition: "score >= 0.45 and score < 0.55"
+      reason_code: "BORDERLINE_SCORE"
+tier_mapping:
+  # Tier 1 is best, Tier 5 is worst
+  - tier: 1
+    when: "score >= 0.85"
+    decision: "APPROVE"
+  - tier: 2
+    when: "score >= 0.70 and score < 0.85"
+    decision: "APPROVE"
+  - tier: 3
+    when: "score >= 0.55 and score < 0.70"
+    decision: "REVIEW"
+  - tier: 4
+    when: "score >= 0.40 and score < 0.55"
+    decision: "REVIEW"
+  - tier: 5
+    when: "score < 0.40"
+    decision: "REJECT"
+limits:
+  currency: "ETB"
+  base_limit_by_tier:
+    1: 50000
+    2: 25000
+    3: 12000
+    4: 5000
+    5: 0
+  confidence_multiplier:
+    # Applied to base limits for tiers 1..4
+    high: {when: "confidence >= 0.80", multiplier: 1.2}
+    mid:  {when: "confidence >= 0.65 and confidence < 0.80", multiplier: 1.0}
+    low:  {when: "confidence < 0.65", multiplier: 0.8}
+agent_adjustments:
+  # Adjustments are bounded and require evidence backed reason codes.
+  max_tier_delta: 1
+  allow_if_score_in_range: [0.45, 0.80]
+  bump_up_if_any_reason_codes:
+    - "VER_KYC_VERIFIED"
+    - "VER_INCOME_VERIFIED"
+    - "VER_EMPLOYMENT_VERIFIED"
+    - "INC_STABLE_INCOME_OVER_90D"
+    - "BNK_SAVINGS_BUFFER_CONFIRMED"
+  bump_down_if_any_reason_codes:
+    - "DQ_MISSING_BANK_STATEMENT"
+    - "DQ_MISSING_TRANSACTION_HISTORY"
+guardrails:
+  deny_use_of_features:
+    - "gender"
+    - "religion"
+    - "ethnicity"
+    - "political_affiliation"
+  notes:
+    - "Region and neighborhood can be proxies for protected traits. Treat as optional context only."
+    - "LLM outputs must not modify tier or decision. LLM is for explanation and guidance only."

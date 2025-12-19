@@ -1,0 +1,314 @@
+openapi: 3.0.3
+info:
+  title: Credit Tier AI Decisioning API
+  version: 1.0.0
+  description: >
+    Decisioning API that orchestrates scoring, policy tiering (1..5), audit logging,
+    agent workflow actions, and outcome ingestion.
+servers:
+  - url: http://localhost:8080
+tags:
+  - name: Decisioning
+  - name: Agents
+  - name: Outcomes
+  - name: Meta
+paths:
+  /score:
+    post:
+      tags: [Decisioning]
+      summary: Score and tier a customer for a product
+      operationId: scoreCustomer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScoreRequest'
+      responses:
+        '200':
+          description: Successful decision response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScoreResponse'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /decisions:
+    get:
+      tags: [Decisioning]
+      summary: List decisions (filterable)
+      operationId: listDecisions
+      parameters:
+        - in: query
+          name: customer_ref
+          schema: {type: string}
+          required: false
+        - in: query
+          name: decision
+          schema: {type: string, enum: [APPROVE, REVIEW, REJECT]}
+          required: false
+        - in: query
+          name: tier
+          schema: {type: integer, minimum: 1, maximum: 5}
+          required: false
+        - in: query
+          name: limit
+          schema: {type: integer, default: 50, minimum: 1, maximum: 200}
+          required: false
+      responses:
+        '200':
+          description: Decision list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/DecisionRecord'}
+                  next_cursor:
+                    type: string
+                    nullable: true
+  /review/queue:
+    get:
+      tags: [Agents]
+      summary: Get review queue items
+      operationId: getReviewQueue
+      parameters:
+        - in: query
+          name: limit
+          schema: {type: integer, default: 50, minimum: 1, maximum: 200}
+      responses:
+        '200':
+          description: Review queue
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/DecisionRecord'}
+  /agent/actions:
+    post:
+      tags: [Agents]
+      summary: Log an agent action and optionally trigger rescore
+      operationId: postAgentAction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentActionRequest'
+      responses:
+        '200':
+          description: Action logged
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentActionResponse'
+  /outcomes:
+    post:
+      tags: [Outcomes]
+      summary: Ingest repayment outcome for a decision
+      operationId: postOutcome
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OutcomeRequest'
+      responses:
+        '200':
+          description: Outcome recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OutcomeResponse'
+  /meta:
+    get:
+      tags: [Meta]
+      summary: Service metadata
+      operationId: getMeta
+      responses:
+        '200':
+          description: Metadata
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetaResponse'
+components:
+  schemas:
+    ScoreRequest:
+      type: object
+      required: [request_id, customer_ref, product_type, as_of, features]
+      properties:
+        request_id:
+          type: string
+          description: Idempotency key.
+        customer_ref:
+          type: string
+          description: Customer reference, should be hashed or pseudonymous.
+        product_type:
+          type: string
+          enum: [MICRO_LOAN, BNPL, SME_WORKING_CAPITAL, SALARY_ADVANCE]
+        as_of:
+          type: string
+          format: date-time
+        features:
+          $ref: '#/components/schemas/FeatureSnapshot'
+        agent_context:
+          type: object
+          nullable: true
+          properties:
+            agent_id: {type: string}
+            channel: {type: string, enum: [BRANCH, FIELD, CALL_CENTER, API_PARTNER]}
+    FeatureSnapshot:
+      type: object
+      required: [wallet_age_days, inflow_90d, inflow_volatility, outflow_90d, avg_balance_90d]
+      properties:
+        wallet_age_days: {type: integer, minimum: 0, maximum: 3650}
+        inflow_30d: {type: number, minimum: 0, nullable: true}
+        inflow_90d: {type: number, minimum: 0}
+        outflow_90d: {type: number, minimum: 0}
+        inflow_volatility: {type: number, minimum: 0, maximum: 5}
+        avg_balance_90d: {type: number, minimum: 0}
+        savings_buffer_ratio: {type: number, minimum: 0, maximum: 10, nullable: true}
+        debt_payment_ratio: {type: number, minimum: 0, maximum: 10, nullable: true}
+        repayment_on_time_ratio: {type: number, minimum: 0, maximum: 1, nullable: true}
+        employment_tenure_months: {type: integer, minimum: 0, maximum: 240, nullable: true}
+        income_sources_count: {type: integer, minimum: 0, maximum: 10, nullable: true}
+        region_code:
+          type: string
+          nullable: true
+          description: Optional context, treat carefully.
+    ScoreResponse:
+      type: object
+      required: [trace_id, decision_id, score, confidence, tier, decision, limit_amount, currency, reasons, top_factors]
+      properties:
+        trace_id: {type: string}
+        decision_id: {type: string}
+        score: {type: number, minimum: 0, maximum: 1}
+        confidence: {type: number, minimum: 0, maximum: 1}
+        tier: {type: integer, minimum: 1, maximum: 5}
+        decision: {type: string, enum: [APPROVE, REVIEW, REJECT]}
+        limit_amount: {type: integer, minimum: 0}
+        currency: {type: string, minLength: 3, maxLength: 3}
+        reasons:
+          type: array
+          items: {type: string}
+        top_factors:
+          type: array
+          items:
+            type: object
+            required: [feature, contribution]
+            properties:
+              feature: {type: string}
+              contribution: {type: number}
+        explanation:
+          type: string
+          nullable: true
+        similar_cases:
+          type: array
+          nullable: true
+          items:
+            type: object
+            properties:
+              decision_id: {type: string}
+              similarity: {type: number, minimum: 0, maximum: 1}
+              tier: {type: integer, minimum: 1, maximum: 5}
+              decision: {type: string, enum: [APPROVE, REVIEW, REJECT]}
+    DecisionRecord:
+      type: object
+      required: [decision_id, customer_ref, created_at, score, tier, decision, model_version, policy_version]
+      properties:
+        decision_id: {type: string}
+        customer_ref: {type: string}
+        created_at: {type: string, format: date-time}
+        score: {type: number}
+        confidence: {type: number}
+        tier: {type: integer}
+        decision: {type: string}
+        limit_amount: {type: integer}
+        currency: {type: string}
+        reasons: {type: array, items: {type: string}}
+        model_version: {type: string}
+        policy_version: {type: string}
+        trace_id: {type: string}
+    AgentActionRequest:
+      type: object
+      required: [decision_id, agent_id, action_type, reason_codes, evidence]
+      properties:
+        decision_id: {type: string}
+        agent_id: {type: string}
+        action_type:
+          type: string
+          enum: [CORRECT_DATA, ADD_EVIDENCE, OVERRIDE_TIER, REQUEST_DOCS, APPROVE, REJECT]
+        override_to_tier:
+          type: integer
+          minimum: 1
+          maximum: 5
+          nullable: true
+        reason_codes:
+          type: array
+          minItems: 1
+          items: {type: string}
+        evidence:
+          type: object
+          description: Evidence fields required by reason code schemas.
+        notes:
+          type: string
+          nullable: true
+          description: Optional, not used for training by default.
+        trigger_rescore:
+          type: boolean
+          default: true
+    AgentActionResponse:
+      type: object
+      required: [action_id, decision_id, created_at]
+      properties:
+        action_id: {type: string}
+        decision_id: {type: string}
+        created_at: {type: string, format: date-time}
+        new_score: {type: number, nullable: true}
+        new_tier: {type: integer, nullable: true}
+        new_decision: {type: string, nullable: true}
+    OutcomeRequest:
+      type: object
+      required: [decision_id, status, observed_at]
+      properties:
+        decision_id: {type: string}
+        status: {type: string, enum: [PAID, LATE, DEFAULT]}
+        days_late: {type: integer, minimum: 0, maximum: 365, nullable: true}
+        observed_at: {type: string, format: date-time}
+    OutcomeResponse:
+      type: object
+      required: [outcome_id, decision_id, recorded_at]
+      properties:
+        outcome_id: {type: string}
+        decision_id: {type: string}
+        recorded_at: {type: string, format: date-time}
+    MetaResponse:
+      type: object
+      required: [service, version, policy_version, model_version, build]
+      properties:
+        service: {type: string}
+        version: {type: string}
+        policy_version: {type: string}
+        model_version: {type: string}
+        build:
+          type: object
+          properties:
+            git_sha: {type: string}
+            built_at: {type: string, format: date-time}
+    ErrorResponse:
+      type: object
+      required: [trace_id, error, message]
+      properties:
+        trace_id: {type: string}
+        error: {type: string}
+        message: {type: string}

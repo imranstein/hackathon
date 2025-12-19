@@ -1,0 +1,4 @@
+# file: /Users/imranabdul/Documents/GitHub/Kifiya/hackathon /apps/model-service/main.py
+# hypothesis_version: 6.141.1
+
+[0.5, 400, '*', '.', '/evaluate', '/health', '/infer', '/meta', '1.0.0', '; ', 'FILE_NOT_FOUND', 'GUARDRAIL_VIOLATION', 'PARSE_ERROR', 'VALIDATION_ERROR', 'avg_balance_90d', 'debt_payment_ratio', 'error', 'features', 'healthy', 'income_sources_count', 'inflow_90d', 'inflow_volatility', 'label_default', 'loc', 'message', 'model-service', 'model_version', 'msg', 'outflow_90d', 'savings_buffer_ratio', 'service', 'status', 'trace_id', 'version', 'wallet_age_days']

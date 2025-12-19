@@ -1,0 +1,22 @@
+# Credit Tier AI - AI Service Dependencies
+fastapi>=0.109.0
+uvicorn[standard]>=0.27.0
+pydantic>=2.6.0
+
+# Embeddings
+sentence-transformers>=2.3.0
+
+# Database (pgvector)
+asyncpg>=0.29.0
+pgvector>=0.2.4
+
+# LLM (using Google Gemini as default)
+google-generativeai>=0.3.2
+
+# YAML parsing
+pyyaml>=6.0.0
+
+# Testing
+pytest>=8.0.0
+pytest-asyncio>=0.23.0
+httpx>=0.26.0

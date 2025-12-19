@@ -1,0 +1,109 @@
+openapi: 3.0.3
+info:
+  title: Credit Tier AI Service API
+  version: 1.0.0
+  description: Embeddings, similarity search, and RAG explanation service.
+servers:
+  - url: http://localhost:8010
+tags:
+  - name: AI
+paths:
+  /embed:
+    post:
+      tags: [AI]
+      summary: Create an embedding for a case summary
+      operationId: embed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: {type: string}
+      responses:
+        '200':
+          description: Embedding created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [embedding]
+                properties:
+                  embedding:
+                    type: array
+                    items: {type: number}
+  /similar:
+    post:
+      tags: [AI]
+      summary: Find similar cases using pgvector
+      operationId: similar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [embedding, top_k]
+              properties:
+                embedding:
+                  type: array
+                  items: {type: number}
+                top_k: {type: integer, minimum: 1, maximum: 10}
+      responses:
+        '200':
+          description: Similar cases
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        decision_id: {type: string}
+                        similarity: {type: number}
+                        tier: {type: integer}
+                        decision: {type: string}
+  /explain:
+    post:
+      tags: [AI]
+      summary: Generate RAG grounded explanation
+      operationId: explain
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tier, decision, reasons, top_factors, policy_version]
+              properties:
+                tier: {type: integer, minimum: 1, maximum: 5}
+                decision: {type: string, enum: [APPROVE, REVIEW, REJECT]}
+                reasons: {type: array, items: {type: string}}
+                top_factors:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      feature: {type: string}
+                      contribution: {type: number}
+                policy_version: {type: string}
+      responses:
+        '200':
+          description: Explanation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  explanation: {type: string}
+                  missing_evidence_checklist:
+                    type: array
+                    items: {type: string}
+                  safe_improvement_tips:
+                    type: array
+                    items: {type: string}
