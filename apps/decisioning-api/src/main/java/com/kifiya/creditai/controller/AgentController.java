@@ -80,6 +80,19 @@ public class AgentController {
                         "VALIDATION_ERROR", "override_to_tier required for OVERRIDE_TIER action");
             }
             
+            // Guardrail: Block override if AI Confidence > 90% (0.9)
+            if (decision.getConfidence() != null && decision.getConfidence() > 0.9) {
+                 return errorResponse(HttpStatus.BAD_REQUEST, traceId,
+                        "CONFIDENCE_TOO_HIGH", 
+                        "Cannot override decision with high AI confidence (>90%). Confidence: " + decision.getConfidence());
+            }
+
+            // Guardrail: Require reason/notes for low confidence overrides
+            if (request.getReasonCodes() == null || request.getReasonCodes().isEmpty()) {
+                 return errorResponse(HttpStatus.BAD_REQUEST, traceId,
+                        "VALIDATION_ERROR", "Reason codes required for overriding decision.");
+            }
+            
             if (!policyEngine.isValidTierOverride(decision.getTier(), request.getOverrideToTier())) {
                 return errorResponse(HttpStatus.BAD_REQUEST, traceId,
                         "OVERRIDE_BOUNDS_EXCEEDED", 

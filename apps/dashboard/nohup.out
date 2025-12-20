@@ -1,0 +1,15 @@
+
+> dashboard@0.0.0 dev
+> vite --port 5173
+
+You are using Node.js 20.17.0. Vite requires Node.js version 20.19+ or 22.12+. Please upgrade your Node.js version.
+
+  VITE v7.3.0  ready in 166 ms
+
+  ➜  Local:   http://localhost:5173/
+  ➜  Network: use --host to expose
+  ➜  press h + enter to show help
+9:45:23 AM [vite] (client) hmr update /src/pages/Login.jsx
+9:45:44 AM [vite] (client) hmr update /src/pages/UserDashboard.jsx
+9:45:46 AM [vite] (client) hmr update /src/pages/AgentDashboard.jsx
+9:46:37 AM [vite] (client) hmr update /src/index.css

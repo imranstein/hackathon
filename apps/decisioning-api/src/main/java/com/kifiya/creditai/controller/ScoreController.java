@@ -41,6 +41,16 @@ public class ScoreController {
     }
     
     /**
+     * POST /score/simulate - Run a simulation without persisting the decision.
+     */
+    @PostMapping("/score/simulate")
+    public ResponseEntity<ScoreResponse> simulate(@Valid @RequestBody ScoreRequest request) {
+        log.info("Received simulation request: requestId={}", request.getRequestId());
+        ScoreResponse response = decisioningService.simulate(request);
+        return ResponseEntity.ok(response);
+    }
+    
+    /**
      * GET /decisions - List decisions with optional filters.
      */
     @GetMapping("/decisions")

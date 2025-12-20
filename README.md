@@ -30,6 +30,7 @@ Customer Data → AI Analysis → Risk Score → Tier Assignment → Credit Deci
 | **📊 Explainable Decisions** | RAG-based explanations for every credit decision |
 | **⚡ Real-Time Processing** | Credit decisions in under 3 seconds |
 | **🔄 Agent Workflow** | Human-in-the-loop review for edge cases |
+| **🔮 Credit Simulator** | Interactive "What-If" analysis tool for applicants |
 
 ---
 
@@ -83,7 +84,13 @@ Customer Data → AI Analysis → Risk Score → Tier Assignment → Credit Deci
 - **Node.js**: 18+
 - **Docker & Docker Compose**
 
-### 1. Start the Database
+### 0. Automated Setup (Recommended)
+
+```bash
+bash e2e_setup.sh
+```
+
+### 1. Manual Setup: Start the Database
 
 ```bash
 cd infra

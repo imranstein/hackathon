@@ -94,5 +94,6 @@ public class Decision {
     public static class TopFactorJson {
         private String feature;
         private Double contribution;
+        private String description;
     }
 }

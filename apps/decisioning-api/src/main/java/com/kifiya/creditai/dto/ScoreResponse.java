@@ -59,6 +59,7 @@ public class ScoreResponse {
     public static class TopFactor {
         private String feature;
         private Double contribution;
+        private String description;
     }
     
     @Data

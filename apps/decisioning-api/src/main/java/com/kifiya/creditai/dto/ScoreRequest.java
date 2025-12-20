@@ -39,4 +39,7 @@ public class ScoreRequest {
     @NotNull(message = "features is required")
     @Valid
     private FeatureSnapshotDto features;
+    
+    @Builder.Default
+    private boolean simulation = false;
 }

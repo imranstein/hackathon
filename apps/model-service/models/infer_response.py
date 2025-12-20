@@ -6,6 +6,7 @@ class TopFactor(BaseModel):
     """A contributing factor to the risk score."""
     feature: str = Field(..., description="Feature name")
     contribution: float = Field(..., description="Contribution to score (positive = increases risk)")
+    description: str | None = Field(None, description="Human readable explanation")
 
 
 class InferResponse(BaseModel):

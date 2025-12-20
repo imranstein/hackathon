@@ -23,6 +23,45 @@ class InferenceService:
     MODEL_VERSION = "1.0.0"
     MODEL_PATH = Path(__file__).parent.parent / "model" / "credit_model.joblib"
     
+    FEATURE_DESCRIPTIONS = {
+        "wallet_age_days": {
+            "good": "Long wallet history demonstrates stability",
+            "bad": "Short wallet history increases uncertainty"
+        },
+        "inflow_outflow_ratio": {
+            "good": "Positive cash flow indicates healthy management",
+            "bad": "High outflow relative to inflow"
+        },
+        "inflow_volatility": {
+            "good": "Steady and predictable income stream",
+            "bad": "Volatile or irregular income patterns"
+        },
+        "avg_balance_90d": {
+            "good": "Strong average balance buffer",
+            "bad": "Low average balance limits capacity"
+        },
+        "savings_buffer_ratio": {
+            "good": "Healthy savings buffer ratio",
+            "bad": "Low savings relative to spending"
+        },
+        "debt_payment_ratio": {
+            "good": "Manageable debt obligations",
+            "bad": "High debt burden relative to income"
+        },
+        "repayment_on_time_ratio": {
+            "good": "Excellent repayment history",
+            "bad": "History of late repayments"
+        },
+        "employment_tenure_months": {
+            "good": "Stable employment history",
+            "bad": "Scanning employment history"
+        },
+        "income_sources_count": {
+            "good": "Diversified income sources",
+            "bad": "Reliance on single income source"
+        }
+    }
+    
     def __init__(self, model_path: Optional[Path] = None):
         """Initialize inference service."""
         self.preprocessor = FeaturePreprocessor()
@@ -115,6 +154,23 @@ class InferenceService:
         
         return score, confidence
     
+    def _get_description(self, feature: str, contribution: float) -> str:
+        """Get human readable description based on feature and contribution sign.
+        contribution > 0 means increased risk (Bad).
+        contribution < 0 means decreased risk (Good).
+        """
+        # Normalize feature name (handle suffixes like _scaled if any)
+        base_feature = feature
+        
+        desc_map = self.FEATURE_DESCRIPTIONS.get(base_feature)
+        if not desc_map:
+            return f"Impact of {feature.replace('_', ' ')}"
+            
+        if contribution < 0:
+            return desc_map["good"]
+        else:
+            return desc_map["bad"]
+
     def _extract_top_factors(
         self, 
         features: FeatureSnapshot, 
@@ -161,7 +217,11 @@ class InferenceService:
         )[:n_factors]
         
         for feature, contribution in sorted_factors:
-            factors.append(TopFactor(feature=feature, contribution=round(contribution, 4)))
+            factors.append(TopFactor(
+                feature=feature, 
+                contribution=round(contribution, 4),
+                description=self._get_description(feature, contribution)
+            ))
         
         return factors
     
@@ -200,7 +260,11 @@ class InferenceService:
             factor_list.sort(key=lambda x: abs(x[1]), reverse=True)
             
             top_factors = [
-                TopFactor(feature=name, contribution=round(contrib, 4))
+                TopFactor(
+                    feature=name, 
+                    contribution=round(contrib, 4),
+                    description=self._get_description(name, contrib)
+                )
                 for name, contrib in factor_list[:3]
             ]
         else:

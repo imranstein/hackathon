@@ -42,3 +42,8 @@ logging:
   level:
     com.kifiya.creditai: DEBUG
     org.springframework.web.reactive: DEBUG
+
+# JWT Configuration
+jwt:
+  secret: credit-tier-ai-secret-key-must-be-at-least-256-bits-long-for-hs256-algorithm
+  expiration-ms: 86400000  # 24 hours for demo

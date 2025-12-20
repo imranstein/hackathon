@@ -91,6 +91,7 @@ public class ModelServiceClient {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class InferRequest {
+        @com.fasterxml.jackson.annotation.JsonProperty("as_of")
         private String asOf;
         private Map<String, Object> features;
     }
@@ -99,9 +100,12 @@ public class ModelServiceClient {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class InferResponse {
+        @com.fasterxml.jackson.annotation.JsonProperty("risk_score")
         private Double riskScore;
         private Double confidence;
+        @com.fasterxml.jackson.annotation.JsonProperty("top_factors")
         private List<TopFactor> topFactors;
+        @com.fasterxml.jackson.annotation.JsonProperty("model_version")
         private String modelVersion;
     }
     
@@ -111,6 +115,7 @@ public class ModelServiceClient {
     public static class TopFactor {
         private String feature;
         private Double contribution;
+        private String description;
     }
     
     @Data
